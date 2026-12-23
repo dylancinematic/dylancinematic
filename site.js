@@ -196,101 +196,10 @@
   /* ---------- timeline tunnel header + reel captions/timecode ---------- */
   function startTunnel() {
 
-    const cv = document.getElementById('tunnel');
-    if (!cv || !cv.getContext) return;
-    const ctx = cv.getContext('2d');
-    const wrap = cv.parentNode;
+    const wall = document.getElementById('wall');
+    const wrap = wall ? wall.closest('.tun-wrap') : null;
     const cues = [[0.6, 2.59, "Looking for a video editor?"], [3.35, 5.31, "Then you're in the right place."], [6.3, 9.77, "I'm Dylan Barnett,\nSenior Video Editor at Two Circles."], [10.5, 13.36, "I've cut films for some\nof the biggest names in sport."], [13.9, 18.89, "FC Barcelona, Arsenal, and even the Olympics,\njust to name a few."], [20.5, 22.94, "And before that, Soho House."], [27.1, 28.15, "But I don't just cut."], [29.0, 30.16, "I design the sound,"], [30.8, 34.85, "track it, roto it, comp it,"], [35.8, 40.59, "and with a degree in animation,\nI make the type move too."], [41.7, 45.94, "Outside the day job, I film weddings\nand edit for brands and talent."], [47.6, 50.33, "And I shoot it as well, on my own kit."], [51.1, 52.15, "From first frame"], [53.4, 54.57, "to final export,"], [55.0, 56.0, "I've got you."], [56.4, 57.4, "Dylan Barnett."], [58.1, 59.4, "Let's make it happen."]];
-    let seed = 20261222;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const L = 90, W = 1.9, H = 1, ZN = 0.32, ZF = 46, GUT = 0.11;
-    const pal = ['255,255,255', '64,210,255', '255,70,170', '150,112,255', '80,228,170', '41,151,255'];
-    const lanes = [];
-    const surf = (k, n, gain) => {
-      for (let i = 0; i < n; i++) {
-        const clips = [];
-        let z = rnd() * 4;
-        while (z < L - 0.5) {
-          const len = 0.45 + rnd() * rnd() * 6.5;
-          if (z + len > L) break;
-          const acc = rnd() < 0.15 ? 1 + Math.floor(rnd() * 5) : 0;
-          clips.push([z, len, acc, 0.5 + rnd() * 0.5]);
-          z += len + (rnd() < 0.3 ? 0.5 + rnd() * 3.2 : 0.05 + rnd() * 0.1);
-        }
-        lanes.push({ k, i, n, clips, gain });
-      }
-    };
-    surf('f', 20, 1); surf('c', 20, 0.5); surf('l', 8, 0.6); surf('r', 8, 0.6);
-    const P = (ln, u, out) => {
-      const a = (ln.i + u) / ln.n;
-      if (ln.k === 'f') { out[0] = -W + 2 * W * a; out[1] = -H; }
-      else if (ln.k === 'c') { out[0] = -W + 2 * W * a; out[1] = H; }
-      else if (ln.k === 'l') { out[0] = -W; out[1] = -H + 2 * H * a; }
-      else { out[0] = W; out[1] = H - 2 * H * a; }
-    };
-    const A = [0, 0], B = [0, 0];
-    const T = this.tun = { t: 0, px: 0, py: 0, tpx: 0, tpy: 0, vis: true, w: 0, h: 0, vy: 0, dpr: 1, last: 0, cap: '', tc: '' };
-    const size = () => {
-      const r = wrap.getBoundingClientRect();
-      const hero = document.getElementById('top');
-      T.dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      T.w = Math.max(1, r.width); T.h = Math.max(1, r.height);
-      cv.width = Math.round(T.w * T.dpr); cv.height = Math.round(T.h * T.dpr);
-      T.vy = hero ? hero.offsetHeight * 0.5 : T.h * 0.35;
-      T.f = Math.min(T.w * 0.5, (hero ? hero.offsetHeight : 800) * 0.72);
-      draw();
-    };
-    const draw = () => {
-      const w = T.w, h = T.h, f = T.f;
-      ctx.setTransform(T.dpr, 0, 0, T.dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      const cx = w / 2 + T.px * w * 0.022, cy = T.vy + T.py * h * 0.015;
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.32);
-      g.addColorStop(0, 'rgba(120,120,255,0.13)'); g.addColorStop(0.35, 'rgba(90,110,255,0.04)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      const sy = window.scrollY || 0;
-      const off = T.t * 0.8 + sy * 0.012;
-      const fog = (z) => { const a = Math.max(0, 1 - z / ZF); const n = Math.min(1, (z - ZN) / 3.2); return a * a * n * n; };
-      for (let li = 0; li < lanes.length; li++) {
-        const ln = lanes[li];
-        for (let ci = 0; ci < ln.clips.length; ci++) {
-          const c = ln.clips[ci];
-          let zs = ((c[0] - off) % L + L) % L;
-          let ze = zs + c[1];
-          if (zs > ZF || ze < ZN) continue;
-          const head = zs >= ZN;
-          if (zs < ZN) zs = ZN;
-          if (ze > ZF) ze = ZF;
-          const col = pal[c[2]];
-          const base = (c[2] ? 0.34 : 0.07 * c[3]) * ln.gain;
-          P(ln, GUT, A); P(ln, 1 - GUT, B);
-          const segs = Math.max(1, Math.ceil((ze - zs) / 2.2));
-          for (let k = 0; k < segs; k++) {
-            const z0 = zs + (ze - zs) * k / segs, z1 = zs + (ze - zs) * (k + 1) / segs;
-            const a = base * fog((z0 + z1) / 2);
-            if (a < 0.004) continue;
-            ctx.fillStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')';
-            ctx.beginPath();
-            ctx.moveTo(cx + f * A[0] / z0, cy - f * A[1] / z0);
-            ctx.lineTo(cx + f * B[0] / z0, cy - f * B[1] / z0);
-            ctx.lineTo(cx + f * B[0] / z1, cy - f * B[1] / z1);
-            ctx.lineTo(cx + f * A[0] / z1, cy - f * A[1] / z1);
-            ctx.closePath(); ctx.fill();
-          }
-          if (head) {
-            const a = Math.min(0.7, base * 2.6 * fog(zs));
-            if (a > 0.01) {
-              ctx.strokeStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')';
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.moveTo(cx + f * A[0] / zs, cy - f * A[1] / zs);
-              ctx.lineTo(cx + f * B[0] / zs, cy - f * B[1] / zs);
-              ctx.stroke();
-            }
-          }
-        }
-      }
-    };
+    const T = this.tun = { vis: true, last: -1, cap: '', tc: '' };
     const pad = (n) => (n < 10 ? '0' : '') + n;
     const ui = () => {
       const v = document.getElementById('reelv');
@@ -309,31 +218,22 @@
       const b = document.getElementById('reelbar');
       if (b && v.duration) b.style.width = (ct / v.duration * 100).toFixed(2) + '%';
     };
-    const loop = (now) => {
+    const loop = () => {
       T.raf = requestAnimationFrame(loop);
-      const dt = T.last ? Math.min(0.05, (now - T.last) / 1000) : 0;
-      T.last = now;
       const reduce = !!(this.mq && this.mq.matches);
-      if (T.vis && !reduce) {
-        T.t += dt;
-        T.px += (T.tpx - T.px) * 0.04; T.py += (T.tpy - T.py) * 0.04;
-        draw();
+      if (wall && T.vis && !reduce) {
+        const sy = Math.round((window.scrollY || 0) * 0.18);
+        if (sy !== T.last) { T.last = sy; wall.style.transform = 'translate3d(0,' + sy + 'px,0)'; }
       }
       ui();
     };
-    T.onResize = () => size();
-    T.onMove = (e) => { if (e.pointerType && e.pointerType !== 'mouse') return; T.tpx = e.clientX / (window.innerWidth || 1) - 0.5; T.tpy = e.clientY / (window.innerHeight || 1) - 0.5; };
     T.onFs = () => { const v = document.getElementById('reelv'); if (v) v.controls = (document.fullscreenElement || document.webkitFullscreenElement) === v; };
-    window.addEventListener('resize', T.onResize);
-    window.addEventListener('pointermove', T.onMove, { passive: true });
     document.addEventListener('fullscreenchange', T.onFs);
     document.addEventListener('webkitfullscreenchange', T.onFs);
-    if (typeof IntersectionObserver !== 'undefined') {
-      T.io = new IntersectionObserver((en) => { en.forEach((x) => { T.vis = x.isIntersecting; }); });
+    if (wrap && typeof IntersectionObserver !== 'undefined') {
+      T.io = new IntersectionObserver((en) => { en.forEach((x) => { T.vis = x.isIntersecting; wall.classList.toggle('paused', !x.isIntersecting); }); });
       T.io.observe(wrap);
     }
-    if (typeof ResizeObserver !== 'undefined') { T.ro = new ResizeObserver(() => size()); T.ro.observe(wrap); }
-    size();
     T.raf = requestAnimationFrame(loop);
   
   }
